@@ -1,0 +1,36 @@
+MEGAMP INTERNSHIP — TECHNICAL TASK NOTES
+======================================
+
+CURRENT LIMITATIONS
+-------------------
+- Sample data (15 claims) is hardcoded in the browser and persisted only in localStorage.
+- No user authentication or role-based permissions yet; all actions are available in the UI.
+- The backend described in proposal.pdf is an architecture design only and is not yet implemented.
+
+WHAT I WOULD ADD WITH MORE TIME
+-------------------------------
+1. Backend API & PostgreSQL Database:
+   Implement the Node.js REST API and PostgreSQL schema from proposal.pdf, including
+   optimistic locking (version column), append-only claim_events audit logging, and the
+   partial unique index preventing duplicate open claims per battery serial.
+2. Staff Login & Role-Based Access Control (RBAC):
+   Add JWT authentication with server-side enforcement for Intake Staff, Technicians,
+   Warranty Managers, and Admins.
+3. New Claim Intake Form with Photo Uploads:
+   Allow support staff to register new claims directly from the dashboard and attach
+   battery/damage photos (stored in object storage such as Azure Blob Storage).
+4. Server-Side Pagination, Filtering & Search:
+   Move search, status filtering, and sorting to indexed SQL queries (B-Tree + pg_trgm)
+   with cursor/offset pagination so the dashboard stays fast at 10,000+ claims.
+5. Automated >7-Day SLA Alerts:
+   Send daily email/Slack reminders to technicians and managers for claims pending in
+   New or Inspection longer than 7 days.
+6. Automated Tests:
+   Add unit tests for state transition rules and API integration/end-to-end tests for
+   search, filtering, and approval/rejection flows.
+
+AI TOOLS USED
+-------------
+- Used AI assistants (Gemini and Github Copilot) as a pair-programming aid for
+  structuring the UI, drafting the LaTeX layout for proposal.pdf, and reviewing edge cases.
+- Tested all features manually and reviewed the codebase end-to-end.

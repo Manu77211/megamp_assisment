@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Megamp · Battery Warranty Claims Dashboard</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">M</div>
+        <div>
+          <h1>Megamp Warranty Claims</h1>
+          <p>Internal staff portal &middot; Track and process battery warranty claims</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn" id="openProposalBtn">Backend Proposal</button>
+        <button type="button" class="btn" id="openNotesBtn">Notes</button>
+        <button type="button" class="btn" id="exportCsvBtn">Export CSV</button>
+        <button type="button" class="btn" id="resetDemoBtn">Reset demo data</button>
+      </div>
+    </header>
+
+    <!-- Summary KPI Cards -->
+    <section class="cards-grid" id="summaryCards" aria-label="Claim status summary"></section>
+
+    <!-- Search & Status Filter Toolbar -->
+    <section aria-label="Claims table controls">
+      <div class="toolbar">
+        <div class="search-wrap">
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search by claim no (WC-1001) or serial..."
+            aria-label="Search by claim number or serial"
+          />
+          <button type="button" id="clearSearchBtn" class="search-clear" aria-label="Clear search">&times;</button>
+        </div>
+
+        <div class="filter-pills" id="filterPills" role="group" aria-label="Filter by status"></div>
+      </div>
+
+      <div class="results-meta">
+        <span id="resultsCount" aria-live="polite">Showing 15 claims</span>
+        <span>Pending claims &gt; 7 days are highlighted</span>
+      </div>
+
+      <!-- Claims Table -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>
+                <button type="button" class="sort-btn" data-sort="claimNo">
+                  Claim No <span class="sort-indicator" data-indicator="claimNo"></span>
+                </button>
+              </th>
+              <th>Serial Number</th>
+              <th>Battery Model</th>
+              <th>City</th>
+              <th>
+                <button type="button" class="sort-btn" data-sort="date">
+                  Raised Date <span class="sort-indicator" data-indicator="date"></span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="sort-btn" data-sort="daysOpen">
+                  Days Open <span class="sort-indicator" data-indicator="daysOpen"></span>
+                </button>
+              </th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="claimsTableBody"></tbody>
+        </table>
+        <div class="empty-state" id="emptyState" hidden>
+          <p>No warranty claims match your current search or filter.</p>
+          <button type="button" class="btn" id="clearFiltersBtn">Clear filters</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Slide-over Claim Detail Drawer -->
+  <div class="backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer-header">
+      <h2 id="drawerTitle">Claim Details</h2>
+      <button type="button" class="btn btn-sm" id="closeDrawerBtn" aria-label="Close details">&times; Close</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-footer" id="drawerFooter"></div>
+  </aside>
+
+  <!-- Approve / Reject Confirmation Modal -->
+  <div class="modal-wrap" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h3 id="modalTitle">Confirm Action</h3>
+      <p id="modalMessage"></p>
+      <div id="reasonFieldGroup" hidden>
+        <label for="rejectionReasonInput">Rejection Reason (required)</label>
+        <textarea id="rejectionReasonInput" placeholder="e.g., Physical casing damage / water ingress outside warranty terms"></textarea>
+        <div class="field-error" id="reasonError" role="alert"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="modalCancelBtn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="modalConfirmBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Embedded Document Viewer Modal (Proposal PDF & Notes) -->
+  <div class="modal-wrap" id="docModal" role="dialog" aria-modal="true" aria-labelledby="docModalTitle">
+    <div class="modal doc-modal">
+      <div class="doc-modal-header">
+        <h3 id="docModalTitle">Document</h3>
+        <div class="doc-modal-actions">
+          <a class="btn btn-sm" id="docExternalLink" href="./proposal.pdf" target="_blank" rel="noopener">Open in new tab</a>
+          <button type="button" class="btn btn-sm" id="docCloseBtn" aria-label="Close document viewer">&times; Close</button>
+        </div>
+      </div>
+      <iframe class="doc-frame" id="docFrame" title="Embedded document viewer"></iframe>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+\documentclass[9.5pt,a4paper]{article}
+
+\usepackage[margin=0.45in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{tabularx,array}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric}
+
+% Brand & semantic colors
+\definecolor{ink}{HTML}{0F172A}
+\definecolor{muted}{HTML}{475569}
+\definecolor{accent}{HTML}{1D4ED8}
+\definecolor{softbg}{HTML}{F8FAFC}
+\definecolor{bordercol}{HTML}{CBD5E1}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+% Compact section headings
+\titleformat{\section}{\bfseries\fontsize{10.5}{12}\selectfont\color{ink}}{}{0pt}{}[\vspace{1pt}\color{accent}\titlerule]
+\titlespacing*{\section}{0pt}{7pt}{4pt}
+
+\setlist[itemize]{leftmargin=12pt, itemsep=1.5pt, topsep=2pt, parsep=0pt}
+
+\begin{document}
+
+% Header Banner
+{\fontsize{16}{19}\selectfont\bfseries\color{ink} Megamp Warranty Claims — Backend Architecture Proposal}\par\vspace{3pt}
+{\small\color{muted} Scalable, ACID-compliant API \& storage design for battery warranty lifecycle management}\par
+\vspace{4pt}
+{\color{bordercol}\hrule height 0.8pt}
+\vspace{4pt}
+
+% 1. Architecture & Hosting
+\section{1. System Architecture, Hosting \& Performance Strategy}
+
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={rounded corners=3pt, draw=bordercol, fill=softbg, thick, minimum height=0.95cm, text width=3.1cm, align=center, font=\footnotesize\color{ink}},
+  arr/.style={-{Stealth[length=2mm]}, thick, color=accent},
+  lab/.style={font=\scriptsize\color{muted}}]
+  \node[box] (client) at (0,0) {\textbf{Staff Browser}\\Static HTML/JS SPA};
+  \node[box] (api) at (6,0) {\textbf{Stateless REST API}\\Node.js (Express/Fastify)\\(JWT + RBAC)};
+  \node[box, draw=accent] (pg) at (12,0.65) {\textbf{PostgreSQL}\\Primary ACID Store};
+  \node[box] (redis) at (12,-0.65) {\textbf{Redis Cache (Optional)}\\KPI Counts at Scale};
+  \draw[arr] (client) -- node[above,lab]{HTTPS + JWT} (api);
+  \draw[arr] (api.east) -- node[above,sloped,lab]{SQL / Tx} (pg.west);
+  \draw[arr] (api.east) -- node[below,sloped,lab]{O(1) Read} (redis.west);
+\end{tikzpicture}
+\end{center}
+\vspace{-4pt}
+
+\begin{itemize}
+  \item \textbf{Hosting (Azure Container Apps, Central India):} Runs a stateless Node.js REST API behind TLS. Statelessness removes sticky-session bottlenecks and enables horizontal auto-scaling during peak service-center hours.
+  \item \textbf{Primary Database (Managed PostgreSQL):} Chosen over NoSQL or basic unindexed SQL for strict relational integrity, rich indexing, and concurrency safety on fixed state transitions (\texttt{New} $\rightarrow$ \texttt{Inspection} $\rightarrow$ \texttt{Approved}/\texttt{Rejected}).
+  \item \textbf{Fast Reads (Targeted Indexing + Optional Cache):}
+    \begin{itemize}
+      \item \textbf{Composite B-Tree Index} on \texttt{(status, created\_at DESC)} turns filtered table queries into $O(\log N)$ index scans instead of full-table scans.
+      \item \textbf{Unique B-Tree Index} on \texttt{claim\_no} and \textbf{GIN Trigram (\texttt{pg\_trgm})} index on \texttt{serial\_no} deliver fast partial searches.
+      \item \textbf{Redis Counter Cache (Future Scale):} PostgreSQL alone handles summary counts easily at first; Redis can be added later to serve KPI totals in $O(1)$ time without recounting on every page load.
+    \end{itemize}
+  \item \textbf{Consistent Writes (ACID + Optimistic Locking):} Updates check \texttt{WHERE id = \$1 AND version = \$2} and increment \texttt{version} inside a single ACID transaction, preventing race conditions if two staff members act on the same claim simultaneously.
+  \item \textbf{One Open Claim per Battery:} A partial unique index on \texttt{serial\_no} (where status is \texttt{New} or \texttt{Inspection}) blocks duplicate open claims at the database level.
+\end{itemize}
+
+% 2. Data Model
+\section{2. Core Data Model (Normalized \& Audit-Safe)}
+
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{6.2cm} >{\raggedright\arraybackslash}X@{}}
+  \toprule
+  \textbf{Table} & \textbf{Key Fields \& Constraints} & \textbf{Engineering Purpose} \\
+  \midrule
+  \texttt{claims} &
+  \texttt{id (UUID PK)}, \texttt{claim\_no (UNIQUE)}, \texttt{serial\_no (IDX)}, \texttt{model}, \texttt{city}, \texttt{status (ENUM)}, \texttt{rejection\_reason}, \texttt{version (INT)}, \texttt{created\_at}, \texttt{closed\_at} &
+  Single source of truth for current claim state. \texttt{ENUM}/\texttt{CHECK} blocks invalid statuses at the storage layer; \texttt{version} enforces optimistic concurrency. \\
+  \addlinespace[2pt]
+  \texttt{claim\_events} &
+  \texttt{id (UUID PK)}, \texttt{claim\_id (FK)}, \texttt{from\_status}, \texttt{to\_status}, \texttt{changed\_by (FK $\rightarrow$ users)}, \texttt{note}, \texttt{changed\_at} &
+  Append-only audit log written in the \emph{same} DB transaction as \texttt{claims.status} updates—guarantees a traceable warranty history. \\
+  \addlinespace[2pt]
+  \texttt{users} &
+  \texttt{id (UUID PK)}, \texttt{name}, \texttt{email (UNIQUE)}, \texttt{password\_hash (Argon2)}, \texttt{role (ENUM)}, \texttt{is\_active} &
+  Stores staff credentials and role assignments for server-side RBAC enforcement. \\
+  \bottomrule
+\end{tabularx}
+
+% 3. Access Control & Security
+\section{3. Access Control (RBAC) \& API Security}
+
+\begin{itemize}
+  \item \textbf{Authentication:} Short-lived \textbf{JWT access tokens} (15 min) keep standard requests stateless; \texttt{is\_active} is verified on refresh-token rotation (or via a fast cache lookup if immediate revocation is required).
+  \item \textbf{Server-Side State Machine:} Allowed transitions (\texttt{New} $\rightarrow$ \texttt{Inspection} $\rightarrow$ \texttt{Approved}/\texttt{Rejected}) are enforced on the backend—client UI buttons are convenience only, never a security boundary.
+\end{itemize}
+
+\vspace{2pt}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{6.2cm} >{\raggedright\arraybackslash}X@{}}
+  \toprule
+  \textbf{Role} & \textbf{Allowed Actions} & \textbf{Restricted Actions (Server-Enforced)} \\
+  \midrule
+  \textbf{Intake Staff} & View claims, register \texttt{New} claims & Cannot start inspection, approve, or reject \\
+  \textbf{Technician} & View claims, move \texttt{New} $\rightarrow$ \texttt{Inspection}, add test notes & Cannot issue final \texttt{Approved} or \texttt{Rejected} decision \\
+  \textbf{Warranty Manager} & View claims, finalize \texttt{Inspection} $\rightarrow$ \texttt{Approved}/\texttt{Rejected} & Cannot alter closed claims or delete audit logs \\
+  \textbf{Admin} & Manage \texttt{users}/roles, view full \texttt{claim\_events} audit trail & Standard claim decisions logged under own user ID \\
+  \bottomrule
+\end{tabularx}
+
+\end{document}
